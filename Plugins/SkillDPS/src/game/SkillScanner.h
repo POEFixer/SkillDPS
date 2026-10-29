@@ -40,7 +40,7 @@ struct SkillStats {
 
 struct SkillRow {
     bool        isPlayer = false;
-    std::string owner;          // "Player" or the minion's metadata name
+    std::string owner;          // kOwnerPlayer or the minion's metadata name (kOwnerMinion without one)
     std::string name;
     uintptr_t   detailsAddr = 0;
     int         setCount = 0;
@@ -49,6 +49,20 @@ struct SkillRow {
     std::string rawSet0;        // filled only when asked (diagnostics)
     SkillStats  s;
 };
+
+// The stored owner of the player's skills, and of a minion whose metadata name has no ASCII
+// letters. Both stay English (a totem is found by its metadata name); OwnerWordKey words them
+// in the program language where they are drawn.
+inline constexpr const char kOwnerPlayer[] = "Player";
+inline constexpr const char kOwnerMinion[] = "Minion";
+
+// The key of the word shown for an owner: the player and an unnamed minion are worded in the
+// program language; a minion's metadata name is shown as it is (nullptr).
+inline const char* OwnerWordKey(bool isPlayer, const std::string& owner) {
+    if (isPlayer) return PluginSDK::I18n::Key("owner_player");
+    if (owner == kOwnerMinion) return PluginSDK::I18n::Key("owner_minion");
+    return nullptr;
+}
 
 template <typename StatVec>
 SkillStats ParseSet0(const StatVec& stats, int* outSetCount, std::string* outRaw) {

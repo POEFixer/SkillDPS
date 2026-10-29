@@ -3,7 +3,13 @@
 //
 // Originally created by Omer Faruk ARPA; maintained by POEFixer since
 // October 2026. Licensed under the GNU General Public License v3.0.
+//
+// Texts follow the program language (PluginI18n.h): lang/<code>.json next to the
+// DLL, English compiled in through lang_en.generated.h (python
+// tools/plugin_i18n/gen.py Plugins/SkillDPS after editing lang/en.json). Skill
+// and minion names are the game's own; the debug dump stays English.
 #include "../../../POEFixer/plugin_sdk/PluginSDK.h"
+#include "lang_en.generated.h"   // once per DLL, after PluginSDK.h
 #include "../../../POEFixer/imgui/IconsFontAwesome6.h"
 #include "../../../POEFixer/plugin_sdk/PluginUi.h"
 
@@ -13,6 +19,7 @@
 #include "game/SkillScanner.h"
 #include "ui/Diagnostics.h"
 #include "ui/Overlays.h"
+#include "ui/UiText.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>   // ImTextInitClassifiers (see BindImGui)
@@ -29,14 +36,16 @@
 POEFIXER_PLUGIN_INFO(
     "SkillDPS",
     "Skill DPS",
-    "1.0.4",
+    "1.0.5",
     "Omer Faruk ARPA, POEFixer",
     "Shows the game's own DPS for each skill on your skill-bar icons, plus an optional movable list of every evaluated skill including minions.")
 
 namespace {
 
+namespace I18n = PluginSDK::I18n;
 using Clock = std::chrono::steady_clock;
 using SkillDPSConfig::LabelPlace;
+using SkillDPSText::SliderFormat;
 
 } // namespace
 
@@ -118,7 +127,7 @@ public:
     void DrawSettings() override {
         BindImGui();
         if (!HostCompatible()) {
-            PluginUi::Hint("This POEFixer version is too old for Skill DPS. Update POEFixer.");
+            PluginUi::Hint(I18n::Tr("host_too_old"));
             return;
         }
         m_settingsTick = m_uiTick;
@@ -251,7 +260,7 @@ private:
             row.average = r.s.UsesAverage();
             char num[20];
             SkillDPSGame::FormatCompact(r.s.Value(), num, sizeof(num));
-            std::snprintf(row.value, sizeof(row.value), "%s %s", num, row.average ? "avg" : "DPS");
+            row.number = num;   // its unit is worded where the list is drawn
             m_list.push_back(std::move(row));
         }
         // The player's own skills first, minions after.
@@ -269,33 +278,22 @@ private:
 
     void DrawSectionShow() {
         PluginUi::BeginCard("###show");
-        PluginUi::Heading(ICON_FA_GAUGE_HIGH, "What to show",
-                          "The numbers are the game's own skill evaluation, the same ones the\n"
-                          "skills panel shows. The game only evaluates the skill selected in\n"
-                          "the character panel and skills in active use (totems, minions), so\n"
-                          "a skill without a number has not been evaluated yet: select it in\n"
-                          "the character panel or use it once.");
-        if (PluginUi::Check("Numbers on the skill-bar icons", "icons", &m_settings.showOnIcons,
-                            "Shows each skill's DPS on its icon. Skills the game shows as\n"
-                            "average damage per hit get a '~' in front."))
+        PluginUi::Heading(ICON_FA_GAUGE_HIGH, I18n::Tr("show_title"), I18n::Tr("show_help"));
+        if (PluginUi::Check(I18n::Tr("show_icons"), "icons", &m_settings.showOnIcons, I18n::Tr("show_icons_tip")))
             MarkDirtyAndRefresh();
-        if (PluginUi::Check("DPS list panel", "list", &m_settings.showList,
-                            "A small panel listing every evaluated skill with its number,\n"
-                            "including minions' skills. Drag it while this tab is open.\n"
-                            "Hover it for its gear menu (top-right corner): lock it, take it\n"
-                            "out of the game onto any screen, reset its position or close it."))
+        if (PluginUi::Check(I18n::Tr("show_list"), "list", &m_settings.showList, I18n::Tr("show_list_tip")))
             MarkDirtyAndRefresh();
-        if (PluginUi::Check("Include minions and totems", "minions", &m_settings.showMinions,
-                            "Adds friendly minions' skills to the list and lets a totem skill\n"
-                            "show the damage of the totems it placed."))
+        if (PluginUi::Check(I18n::Tr("show_minions"), "minions", &m_settings.showMinions,
+                            I18n::Tr("show_minions_tip")))
             MarkDirtyAndRefresh();
 
         ImGui::Spacing();
-        const PluginUi::LabelColumn col({"Update every"});
-        if (PluginUi::SliderIntRow(col, "Update every", "###interval", &m_settings.scanIntervalMs,
-                                   SkillDPSConfig::kScanIntervalMinMs, SkillDPSConfig::kScanIntervalMaxMs, "%d ms",
-                                   "How often the numbers are read from the game. Lower is more\n"
-                                   "current, higher costs less time. 250 ms suits most players."))
+        const char* intervalLabel = I18n::Tr("show_interval");
+        const PluginUi::LabelColumn col({intervalLabel});
+        if (PluginUi::SliderIntRow(col, intervalLabel, "###interval", &m_settings.scanIntervalMs,
+                                   SkillDPSConfig::kScanIntervalMinMs, SkillDPSConfig::kScanIntervalMaxMs,
+                                   SliderFormat(I18n::Key("show_interval_ms"), "ms", "%d").c_str(),
+                                   I18n::Tr("show_interval_tip")))
             MarkDirty();
         PluginUi::EndCard();
     }
@@ -304,7 +302,8 @@ private:
     static bool PercentRow(const PluginUi::LabelColumn& col, const char* label, const char* id, float* factor,
                            int minPct, int maxPct, const char* tip) {
         int pct = static_cast<int>(std::lround(*factor * 100.f));
-        if (!PluginUi::SliderIntRow(col, label, id, &pct, minPct, maxPct, "%d%%", tip)) return false;
+        const std::string format = SliderFormat(I18n::Key("percent"), "percent", "%d");
+        if (!PluginUi::SliderIntRow(col, label, id, &pct, minPct, maxPct, format.c_str(), tip)) return false;
         *factor = static_cast<float>(pct) / 100.f;
         return true;
     }
@@ -324,57 +323,54 @@ private:
 
     void DrawSectionIcons() {
         PluginUi::BeginCard("###iconsCard");
-        PluginUi::Heading(ICON_FA_FIRE, "Icon numbers",
-                          "How the numbers on the skill-bar icons look.\n"
-                          "Dimmed while \"Numbers on the skill-bar icons\" is off.");
+        PluginUi::Heading(ICON_FA_FIRE, I18n::Tr("icons_title"), I18n::Tr("icons_help"));
         ImGui::BeginDisabled(!m_settings.showOnIcons);
-        const PluginUi::LabelColumn col({"Size", "Background", "Position", "DPS colour", "Average colour"});
-        if (PercentRow(col, "Size", "###labelSize", &m_settings.labelScale, 70, 180,
-                       "Text size of the numbers, relative to POEFixer's font size."))
+        const char* sizeLabel = I18n::Tr("size");
+        const char* backgroundLabel = I18n::Tr("background");
+        const char* positionLabel = I18n::Tr("icons_position");
+        const char* dpsColourLabel = I18n::Tr("icons_dps_colour");
+        const char* averageColourLabel = I18n::Tr("icons_average_colour");
+        const PluginUi::LabelColumn col({sizeLabel, backgroundLabel, positionLabel, dpsColourLabel, averageColourLabel});
+        if (PercentRow(col, sizeLabel, "###labelSize", &m_settings.labelScale, 70, 180, I18n::Tr("icons_size_tip")))
             MarkDirty();
-        if (PercentRow(col, "Background", "###labelBg", &m_settings.labelOpacity, 0, 100,
-                       "Opacity of the dark plate behind each number.\n0% draws the number with its dark outline only."))
+        if (PercentRow(col, backgroundLabel, "###labelBg", &m_settings.labelOpacity, 0, 100,
+                       I18n::Tr("icons_background_tip")))
             MarkDirty();
-        col.Row("Position");
+        col.Row(positionLabel);
         int place = static_cast<int>(m_settings.labelPlace);
-        if (PluginUi::Combo("###labelPlace", place, {"Top of the icon", "Bottom of the icon"})) {
+        if (PluginUi::Combo("###labelPlace", place, {I18n::Tr("icons_position_top"), I18n::Tr("icons_position_bottom")})) {
             m_settings.labelPlace = place == 1 ? LabelPlace::Bottom : LabelPlace::Top;
             MarkDirty();
         }
-        PluginUi::Tip("Where on the icon the number sits. Bottom keeps the key label\nvisible on most layouts.");
-        col.RowNoWidth("DPS colour");
+        PluginUi::Tip(I18n::Tr("icons_position_tip"));
+        col.RowNoWidth(dpsColourLabel);
         if (FadingSwatch("###dpsColor", m_settings.dpsColor, m_settings.showOnIcons)) MarkDirty();
-        PluginUi::Tip("Colour of DPS numbers.");
-        col.RowNoWidth("Average colour");
+        PluginUi::Tip(I18n::Tr("icons_dps_colour_tip"));
+        col.RowNoWidth(averageColourLabel);
         if (FadingSwatch("###avgColor", m_settings.avgColor, m_settings.showOnIcons)) MarkDirty();
-        PluginUi::Tip("Colour of average-hit numbers (shown with '~').");
+        PluginUi::Tip(I18n::Tr("icons_average_colour_tip"));
         ImGui::EndDisabled();
         PluginUi::EndCard();
     }
 
     void DrawSectionList() {
         PluginUi::BeginCard("###listCard");
-        PluginUi::Heading(ICON_FA_LIST, "DPS list panel",
-                          "How the movable DPS list looks. While this tab is open the panel\n"
-                          "can be dragged in game; its place is saved.\n"
-                          "Hover the panel for its gear menu (top-right corner): lock it, take\n"
-                          "it out of the game onto any screen, reset its position or close it.\n"
-                          "Dimmed while \"DPS list panel\" is off.");
+        PluginUi::Heading(ICON_FA_LIST, I18n::Tr("show_list"), I18n::Tr("list_help"));
         ImGui::BeginDisabled(!m_settings.showList);
-        const PluginUi::LabelColumn col({"Size", "Background"});
-        if (PercentRow(col, "Size", "###listSize", &m_settings.listScale, 70, 180,
-                       "Text size of the panel, relative to POEFixer's font size."))
+        const char* sizeLabel = I18n::Tr("size");
+        const char* backgroundLabel = I18n::Tr("background");
+        const PluginUi::LabelColumn col({sizeLabel, backgroundLabel});
+        if (PercentRow(col, sizeLabel, "###listSize", &m_settings.listScale, 70, 180, I18n::Tr("list_size_tip")))
             MarkDirty();
-        if (PercentRow(col, "Background", "###listBg", &m_settings.listOpacity, 0, 100,
-                       "Opacity of the panel background."))
+        if (PercentRow(col, backgroundLabel, "###listBg", &m_settings.listOpacity, 0, 100,
+                       I18n::Tr("list_background_tip")))
             MarkDirty();
         ImGui::EndDisabled();
         PluginUi::EndCard();
     }
 
     void DrawSectionDiagnostics() {
-        m_diagOpen = PluginUi::BeginDiagnostics("The skills and skill-bar slots as the plugin reads them, the game's "
-                                                "UI tree and a debug dump.");
+        m_diagOpen = PluginUi::BeginDiagnostics(I18n::Tr("diag_tip"));
         if (m_diagOpen) {
             if (!m_rowsHaveRaw) m_nextRefresh = {};   // fetch the raw stats now, not at the next tick
             SkillDPSUi::DiagnosticsInput in;

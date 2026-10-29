@@ -19,7 +19,7 @@ struct IconLabel {
 struct ListRow {
     std::string name;
     std::string owner;        // empty for the player's own skills
-    char value[24] = {};
+    std::string number;       // "12.3k"; its unit (DPS / average) is worded where drawn
     bool average = false;
 };
 

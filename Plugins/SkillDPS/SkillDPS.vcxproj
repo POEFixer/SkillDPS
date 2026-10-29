@@ -113,6 +113,8 @@
     <ClInclude Include="src\game\SkillScanner.h" />
     <ClInclude Include="src\ui\Diagnostics.h" />
     <ClInclude Include="src\ui\Overlays.h" />
+    <ClInclude Include="src\ui\UiText.h" />
+    <ClInclude Include="src\lang_en.generated.h" />
     <ClInclude Include="..\..\POEFixer\plugin_sdk\PluginAbi.h" />
     <ClInclude Include="..\..\POEFixer\plugin_sdk\PluginSDK.h" />
   </ItemGroup>

@@ -13,7 +13,7 @@ std::string ShortAsciiName(const std::wstring& w) {
     s.reserve(tail.size());
     for (wchar_t c : tail)
         if (c >= 32 && c < 127) s += static_cast<char>(c);
-    return s.empty() ? "Minion" : s;
+    return s.empty() ? std::string(kOwnerMinion) : s;
 }
 
 void CollectForActor(const PluginSDK::Context* ctx, uintptr_t actorAddr, bool isPlayer,
@@ -44,7 +44,7 @@ std::vector<SkillRow> CollectSkillRows(const PluginSDK::Context* ctx, bool inclu
     if (includeMinions) {
         const auto snap = ctx->Game.GetSnapshot(PluginSDK::EntityType::Monster);
         if (snap.Player.Components.HasActor())
-            CollectForActor(ctx, snap.Player.Components.Actor, true, "Player", withRaw, out);
+            CollectForActor(ctx, snap.Player.Components.Actor, true, kOwnerPlayer, withRaw, out);
         for (const auto& e : snap.Entities) {
             if (e.EntityState != PluginSDK::EntityState::MonsterFriendly || !e.Components.HasActor()) continue;
             CollectForActor(ctx, e.Components.Actor, false, ShortAsciiName(e.Path), withRaw, out);
@@ -52,7 +52,7 @@ std::vector<SkillRow> CollectSkillRows(const PluginSDK::Context* ctx, bool inclu
     } else {
         const auto player = ctx->Entities.GetPlayer();
         if (player.Components.HasActor())
-            CollectForActor(ctx, player.Components.Actor, true, "Player", withRaw, out);
+            CollectForActor(ctx, player.Components.Actor, true, kOwnerPlayer, withRaw, out);
     }
     return out;
 }

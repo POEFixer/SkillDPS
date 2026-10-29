@@ -2,6 +2,8 @@
 
 #include "../../../../POEFixer/plugin_sdk/PluginUi.h"
 #include "../../../../POEFixer/plugin_sdk/PluginInfoWindow.h"
+#include "UiText.h"
+#include "../game/SkillScanner.h"
 
 #include <imgui.h>
 
@@ -9,8 +11,22 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <string>
+#include <vector>
 
 namespace SkillDPSUi {
+
+namespace I18n = PluginSDK::I18n;
+
+namespace {
+
+// A minion's owner as shown: an unnamed minion in the program language, else its metadata name.
+const char* OwnerText(const std::string& owner) {
+    const char* key = SkillDPSGame::OwnerWordKey(false, owner);
+    return key ? I18n::Tr(key) : owner.c_str();
+}
+
+} // namespace
 
 void DrawIconLabels(const std::vector<IconLabel>& labels, const SkillDPSConfig::Settings& s, float uiScale) {
     if (labels.empty()) return;
@@ -41,36 +57,42 @@ void DrawIconLabels(const std::vector<IconLabel>& labels, const SkillDPSConfig::
 static void DrawListContents(const std::vector<ListRow>& rows, const SkillDPSConfig::Settings& s, bool movable) {
     ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * s.listScale);
 
-    ImGui::TextColored(s.dpsColor, "Skill DPS");
+    ImGui::TextColored(s.dpsColor, "Skill DPS");   // the plugin's name
     if (movable) {
         ImGui::SameLine();
-        ImGui::TextDisabled("drag to move");
+        ImGui::TextDisabled("%s", I18n::Tr("list_drag_to_move"));
     }
 
-    // Two measured columns: names, then values right-aligned.
+    // Two measured columns: names, then values right-aligned. The values carry
+    // their unit in the program language, so they are worded every frame.
+    std::vector<std::string> values;
+    values.reserve(rows.size());
     float nameW = 0.f, valueW = 0.f;
     char nameBuf[160];
     for (const auto& r : rows) {
         if (r.owner.empty()) std::snprintf(nameBuf, sizeof(nameBuf), "%s", r.name.c_str());
-        else std::snprintf(nameBuf, sizeof(nameBuf), "%s (%s)", r.name.c_str(), r.owner.c_str());
+        else std::snprintf(nameBuf, sizeof(nameBuf), "%s (%s)", r.name.c_str(), OwnerText(r.owner));
         nameW = std::max(nameW, ImGui::CalcTextSize(nameBuf).x);
-        valueW = std::max(valueW, ImGui::CalcTextSize(r.value).x);
+        values.push_back(r.average ? I18n::TrF("list_value_average", {{"value", r.number}})
+                                   : I18n::TrF("list_value_dps", {{"value", r.number}}));
+        valueW = std::max(valueW, ImGui::CalcTextSize(values.back().c_str()).x);
     }
     const float colX = ImGui::GetCursorPosX() + nameW + ImGui::GetStyle().ItemSpacing.x * 2.f;
 
     if (rows.empty()) {
-        ImGui::TextDisabled("No skill evaluated yet.");
-        ImGui::TextDisabled("Select a skill in the character panel or use it.");
+        ImGui::TextDisabled("%s", I18n::Tr("list_empty"));
+        ImGui::TextDisabled("%s", I18n::Tr("list_empty_hint"));
     }
-    for (const auto& r : rows) {
+    for (size_t i = 0; i < rows.size(); ++i) {
+        const ListRow& r = rows[i];
         const bool minion = !r.owner.empty();
-        if (minion) std::snprintf(nameBuf, sizeof(nameBuf), "%s (%s)", r.name.c_str(), r.owner.c_str());
+        if (minion) std::snprintf(nameBuf, sizeof(nameBuf), "%s (%s)", r.name.c_str(), OwnerText(r.owner));
         else std::snprintf(nameBuf, sizeof(nameBuf), "%s", r.name.c_str());
         const ImVec4 nameColor = minion ? ImVec4(0.62f, 0.80f, 1.0f, 1.0f) : ImVec4(0.92f, 0.92f, 0.92f, 1.0f);
         ImGui::TextColored(nameColor, "%s", nameBuf);
         ImGui::SameLine();
-        ImGui::SetCursorPosX(colX + valueW - ImGui::CalcTextSize(r.value).x);
-        ImGui::TextColored(r.average ? s.avgColor : s.dpsColor, "%s", r.value);
+        ImGui::SetCursorPosX(colX + valueW - ImGui::CalcTextSize(values[i].c_str()).x);
+        ImGui::TextColored(r.average ? s.avgColor : s.dpsColor, "%s", values[i].c_str());
     }
     ImGui::PopFont();
 }

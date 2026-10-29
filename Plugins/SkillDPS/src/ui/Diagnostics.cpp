@@ -2,6 +2,7 @@
 
 #include "../../../../POEFixer/core/FileIO.h"
 #include "../../../../POEFixer/plugin_sdk/PluginUi.h"
+#include "UiText.h"
 
 #include <imgui.h>
 
@@ -14,6 +15,9 @@
 namespace SkillDPSUi {
 
 namespace {
+
+namespace I18n = PluginSDK::I18n;
+using SkillDPSText::Num;
 
 const char* NameOf(const DiagnosticsInput& in, uintptr_t details) {
     if (!details || !in.rows) return nullptr;
@@ -40,26 +44,25 @@ float TableHeight(size_t rows) {
 
 void DrawSkillsTable(const DiagnosticsInput& in) {
     const auto& rows = *in.rows;
-    ImGui::Text("Skills found: %d", static_cast<int>(rows.size()));
-    PluginUi::HelpMarker("Every active skill of the player and of friendly minions with the\n"
-                         "game's own numbers. DPS exists only where the game evaluated it\n"
-                         "(the skill selected in the character panel, minions in combat).\n"
-                         "'Raw' lists every stat id:value of the first stat set.");
+    ImGui::TextUnformatted(I18n::TrF("diag_skills_found", {{"count", Num("%d", static_cast<int>(rows.size()))}}).c_str());
+    PluginUi::HelpMarker(I18n::Tr("diag_skills_help"));
     if (rows.empty()) return;
     const ImGuiTableFlags flags = ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
                                   ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_PadOuterX;
     if (!ImGui::BeginTable("###skills", 6, flags, ImVec2(0.f, TableHeight(rows.size())))) return;
     ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableSetupColumn("Owner", ImGuiTableColumnFlags_WidthStretch, 0.9f);
-    ImGui::TableSetupColumn("Skill", ImGuiTableColumnFlags_WidthStretch, 1.6f);
-    ImGui::TableSetupColumn("Bar", ImGuiTableColumnFlags_WidthStretch, 0.4f);
-    ImGui::TableSetupColumn("DPS", ImGuiTableColumnFlags_WidthStretch, 0.7f);
-    ImGui::TableSetupColumn("Avg", ImGuiTableColumnFlags_WidthStretch, 0.7f);
-    ImGui::TableSetupColumn("Raw", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_owner"), ImGuiTableColumnFlags_WidthStretch, 0.9f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_skill"), ImGuiTableColumnFlags_WidthStretch, 1.6f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_bar"), ImGuiTableColumnFlags_WidthStretch, 0.4f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_dps"), ImGuiTableColumnFlags_WidthStretch, 0.7f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_average"), ImGuiTableColumnFlags_WidthStretch, 0.7f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_raw"), ImGuiTableColumnFlags_WidthStretch, 2.0f);
     ImGui::TableHeadersRow();
     for (const auto& r : rows) {
         ImGui::TableNextRow();
-        ImGui::TableNextColumn(); ImGui::TextUnformatted(r.owner.c_str());
+        // Owner: the player (worded), or the minion's metadata name; skill: the game's internal name.
+        const char* ownerKey = SkillDPSGame::OwnerWordKey(r.isPlayer, r.owner);
+        ImGui::TableNextColumn(); ImGui::TextUnformatted(ownerKey ? I18n::Tr(ownerKey) : r.owner.c_str());
         ImGui::TableNextColumn(); ImGui::TextUnformatted(r.name.c_str());
         ImGui::TableNextColumn();
         if (r.onBar) ImGui::Text("%d", r.slotIndex); else ImGui::TextDisabled("-");
@@ -69,7 +72,7 @@ void DrawSkillsTable(const DiagnosticsInput& in) {
         if (r.s.hasAvg) ImGui::Text("%.0f", r.s.Average()); else ImGui::TextDisabled("-");
         ImGui::TableNextColumn();
         ImGui::PushTextWrapPos(0.f);
-        if (r.rawSet0.empty()) ImGui::TextDisabled("(none)"); else ImGui::TextUnformatted(r.rawSet0.c_str());
+        if (r.rawSet0.empty()) ImGui::TextDisabled("%s", I18n::Tr("diag_none")); else ImGui::TextUnformatted(r.rawSet0.c_str());
         ImGui::PopTextWrapPos();
     }
     ImGui::EndTable();
@@ -78,27 +81,28 @@ void DrawSkillsTable(const DiagnosticsInput& in) {
 void DrawSlotsTable(const DiagnosticsInput& in, DiagnosticsState& st) {
     const auto& slots = *in.slots;
     const auto* tr = in.tracker;
-    ImGui::Text("Bar slots: %d", static_cast<int>(slots.size()));
+    ImGui::TextUnformatted(I18n::TrF("diag_bar_slots", {{"count", Num("%d", static_cast<int>(slots.size()))}}).c_str());
     if (tr) {
         // Its own wrapped line: the numbers are long and the tab may be narrow.
+        std::string line = I18n::TrF("diag_bar_tracker",
+                                     {{"container", Num("0x%llX", static_cast<unsigned long long>(tr->Container()))},
+                                      {"offset", Num("0x%llX", static_cast<unsigned long long>(tr->SlotOffset()))},
+                                      {"scans", Num("%d", tr->FullScans())},
+                                      {"ms", Num("%.1f", tr->LastFullScanMs())}});
+        if (tr->OffsetRediscovered()) (line += ", ") += I18n::Tr("diag_offset_rediscovered");
+        if (tr->BarHidden()) (line += ", ") += I18n::Tr("diag_bar_hidden");
         ImGui::PushTextWrapPos(0.f);
-        ImGui::TextDisabled("Container 0x%llX, slot offset 0x%llX%s, full scans %d (last %.1f ms)%s",
-                            static_cast<unsigned long long>(tr->Container()),
-                            static_cast<unsigned long long>(tr->SlotOffset()),
-                            tr->OffsetRediscovered() ? " (re-discovered)" : "",
-                            tr->FullScans(), tr->LastFullScanMs(), tr->BarHidden() ? ", bar hidden" : "");
+        ImGui::TextDisabled("%s", line.c_str());
         ImGui::PopTextWrapPos();
     }
-    PluginUi::Check("Outline the detected slots on screen", "outline", &st.highlightSlots,
-                    "Draws a green box with its index around every slot the plugin\n"
-                    "found, while this tab is open.");
+    PluginUi::Check(I18n::Tr("diag_outline_slots"), "outline", &st.highlightSlots, I18n::Tr("diag_outline_slots_tip"));
     if (slots.empty()) return;
     const ImGuiTableFlags flags = ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg |
                                   ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_PadOuterX;
     if (!ImGui::BeginTable("###slots", 3, flags)) return;
     ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthStretch, 0.3f);
-    ImGui::TableSetupColumn("Rectangle", ImGuiTableColumnFlags_WidthStretch, 1.2f);
-    ImGui::TableSetupColumn("Skill", ImGuiTableColumnFlags_WidthStretch, 1.6f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_rectangle"), ImGuiTableColumnFlags_WidthStretch, 1.2f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_skill"), ImGuiTableColumnFlags_WidthStretch, 1.6f);
     ImGui::TableHeadersRow();
     for (size_t i = 0; i < slots.size(); ++i) {
         const auto& s = slots[i];
@@ -108,33 +112,33 @@ void DrawSlotsTable(const DiagnosticsInput& in, DiagnosticsState& st) {
         ImGui::TableNextColumn();
         const uintptr_t d = in.slotSkills && i < in.slotSkills->size() ? (*in.slotSkills)[i] : 0;
         const char* name = NameOf(in, d);
-        if (name) ImGui::TextUnformatted(name); else ImGui::TextDisabled("(empty or unknown)");
+        if (name) ImGui::TextUnformatted(name); else ImGui::TextDisabled("%s", I18n::Tr("diag_slot_unknown"));
     }
     ImGui::EndTable();
 }
 
 void DrawUiTree(const PluginSDK::Context* ctx, DiagnosticsState& st, bool inGame) {
     ImGui::BeginDisabled(!inGame);
-    if (PluginUi::SubtleButton("Capture UI tree###capture")) {
+    if (PluginUi::SubtleButton(I18n::TrId("diag_capture_ui"))) {
         st.uiTree = CaptureUiTree(ctx, st.uiVisited, 600);
         st.uiCaptured = true;
     }
     ImGui::EndDisabled();
-    PluginUi::Tip("Lists every visible UI element that has text, with its screen\n"
-                  "rectangle. Useful when the bar is not found after a game update.\n"
-                  "Walks the whole UI once, so it may take a moment.");
+    PluginUi::Tip(I18n::Tr("diag_capture_ui_tip"));
     if (!st.uiCaptured) return;
     ImGui::SameLine();
     ImGui::AlignTextToFramePadding();
-    ImGui::TextDisabled("%d nodes visited, %d with text", st.uiVisited, static_cast<int>(st.uiTree.size()));
+    ImGui::TextDisabled("%s", I18n::TrF("diag_ui_counts", {{"visited", Num("%d", st.uiVisited)},
+                                                         {"with_text", Num("%d", static_cast<int>(st.uiTree.size()))}})
+                                  .c_str());
     const ImGuiTableFlags flags = ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
                                   ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_PadOuterX;
     if (!ImGui::BeginTable("###uitree", 4, flags, ImVec2(0.f, TableHeight(st.uiTree.size())))) return;
     ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableSetupColumn("Depth", ImGuiTableColumnFlags_WidthStretch, 0.3f);
-    ImGui::TableSetupColumn("String id", ImGuiTableColumnFlags_WidthStretch, 1.4f);
-    ImGui::TableSetupColumn("Text", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-    ImGui::TableSetupColumn("Rectangle", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_depth"), ImGuiTableColumnFlags_WidthStretch, 0.3f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_string_id"), ImGuiTableColumnFlags_WidthStretch, 1.4f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_text"), ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn(I18n::TrId("diag_col_rectangle"), ImGuiTableColumnFlags_WidthStretch, 1.0f);
     ImGui::TableHeadersRow();
     ImGuiListClipper clipper;
     clipper.Begin(static_cast<int>(st.uiTree.size()));
@@ -184,33 +188,37 @@ std::vector<UiNodeRow> CaptureUiTree(const PluginSDK::Context* ctx, int& visited
 
 void DrawDiagnosticsBody(const PluginSDK::Context* ctx, const DiagnosticsInput& in, DiagnosticsState& st,
                          const std::filesystem::path& pluginDir) {
-    if (!in.inGame) PluginUi::Hint("Enter the game to see live data.");
+    if (!in.inGame) PluginUi::Hint(I18n::Tr("diag_enter_game"));
 
-    if (ImGui::TreeNodeEx("Skills###treeSkills", ImGuiTreeNodeFlags_DefaultOpen)) {
+    // The tree nodes keep their ImGui ids (open or closed survives a language switch).
+    if (ImGui::TreeNodeEx((std::string(I18n::Tr("diag_skills")) + "###treeSkills").c_str(),
+                          ImGuiTreeNodeFlags_DefaultOpen)) {
         if (in.rows) DrawSkillsTable(in);
         ImGui::TreePop();
     }
-    if (ImGui::TreeNodeEx("Skill bar###treeBar", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::TreeNodeEx((std::string(I18n::Tr("diag_skill_bar")) + "###treeBar").c_str(),
+                          ImGuiTreeNodeFlags_DefaultOpen)) {
         if (in.slots) DrawSlotsTable(in, st);
         ImGui::TreePop();
     }
-    if (ImGui::TreeNodeEx("UI tree###treeUi")) {
+    if (ImGui::TreeNodeEx((std::string(I18n::Tr("diag_ui_tree")) + "###treeUi").c_str())) {
         DrawUiTree(ctx, st, in.inGame);
         ImGui::TreePop();
     }
 
     ImGui::Spacing();
     ImGui::BeginDisabled(!in.inGame);
-    if (PluginUi::SubtleButton("Write debug_dump.txt###dump"))
+    if (PluginUi::SubtleButton((I18n::TrF("diag_write_dump", {{"file", "debug_dump.txt"}}) + "###dump").c_str()))
         st.dumpResult = WriteDebugDump(ctx, in, pluginDir, st.dumpPath) ? 1 : -1;
     ImGui::EndDisabled();
-    PluginUi::Tip("Writes a text snapshot of everything above (plus a memory search\n"
-                  "of the slot elements) next to the plugin, for a bug report.");
+    PluginUi::Tip(I18n::Tr("diag_write_dump_tip"));
     if (st.dumpResult != 0) {
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();
-        if (st.dumpResult > 0) ImGui::TextDisabled("Written to %s", st.dumpPath.c_str());
-        else ImGui::TextColored(PluginUi::Colors().Error, "Could not write the file.");
+        if (st.dumpResult > 0)
+            ImGui::TextDisabled("%s", I18n::TrF("diag_written_to", {{"file", st.dumpPath}}).c_str());
+        else
+            ImGui::TextColored(PluginUi::Colors().Error, "%s", I18n::Tr("diag_write_failed"));
     }
 }
 
