@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.8
+
+- Path of Exile 2 1.0: the skill numbers are read from the new game version again (the game renumbered its stats; before this the plugin would show another stat as a skill's DPS).
+- The skill bar's slots find their skills at once instead of after a few seconds of searching.
+
 ## 1.0.7
 
 - Built with the current plugin SDK headers (desktop 396: the Well of Souls offers; desktop 395: merchant tab listings and item granted skills). Nothing changes in what the plugin does.

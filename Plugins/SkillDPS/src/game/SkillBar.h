@@ -36,7 +36,10 @@ class SkillBarTracker {
 public:
     using Clock = std::chrono::steady_clock;
 
-    static constexpr uintptr_t kDefaultSlotOffset = 0x2F8;   // game version of 2026-07
+    // The slot element's handle to the skill it shows (read from the game's code: the same place on
+    // the 0.5 and the 1.0 client; the July 2026 default had gone stale). A slot layout that moves is
+    // found again by the vote over kSlotScanBytes (ResolveSlotSkills).
+    static constexpr uintptr_t kDefaultSlotOffset = 0x2D8;
     static constexpr size_t    kSlotScanBytes = 0x800;
     static constexpr double    kWalkBudgetMs = 1.5;           // UI-tree walk time per frame
 
