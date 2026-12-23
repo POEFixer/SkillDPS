@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.9
+
+- Path of Exile 2 patch 1.0.1: the average damage numbers are read from the new game version again. The patch renumbered some of the game's stats, so a skill the game shows with average damage instead of DPS could show another number.
+
 ## 1.0.8
 
 - Path of Exile 2 1.0: the skill numbers are read from the new game version again (the game renumbered its stats; before this the plugin would show another stat as a skill's DPS).

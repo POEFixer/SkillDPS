@@ -11,15 +11,16 @@
 namespace SkillDPSGame {
 
 // Runtime stat keys (Stats.dat row + 1) the host documents for EnumerateSkillStats.
-// They move with every game patch: re-derive each from Stats.dat by its Id. PoE2 1.0
-// (11.12.2026 unpack); before 1.0: 691, 692, 694, 695, 1982, 1983, 2079.
+// They move with every game patch: re-derive each from Stats.dat by its Id
+// (tools/plugin_stat_ids/check.py holds them to the table). PoE2 1.0.1 (23.12.2026 unpack);
+// the last three were 1964, 1965, 2062 on 1.0.
 inline constexpr int kStatAps      = 690;   // hundred_times_attacks_per_second
 inline constexpr int kStatDps      = 691;   // hundred_times_damage_per_second
 inline constexpr int kStatBaseCast = 693;   // base_spell_cast_time_ms
 inline constexpr int kStatCps      = 694;   // hundred_times_casts_per_second
-inline constexpr int kStatAvgHit   = 1964;  // hundred_times_average_damage_per_hit
-inline constexpr int kStatAvgUse   = 1965;  // hundred_times_average_damage_per_skill_use
-inline constexpr int kStatShowAvg  = 2062;  // skill_show_average_damage_instead_of_dps
+inline constexpr int kStatAvgHit   = 1965;  // hundred_times_average_damage_per_hit
+inline constexpr int kStatAvgUse   = 1966;  // hundred_times_average_damage_per_skill_use
+inline constexpr int kStatShowAvg  = 2063;  // skill_show_average_damage_instead_of_dps
 
 struct SkillStats {
     bool  hasDps = false;
