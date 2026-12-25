@@ -11,8 +11,8 @@ change as you swap gems, supports and gear without opening the character panel.
   you arrange the bar, including the same skill on several slots.
 - **Average-hit skills.** Skills the game presents as "average damage" instead
   of DPS (for example long-cooldown nukes) show their average hit with a `~`.
-- **Totems.** A totem-placing skill shows the live DPS of the skills its totems
-  cast.
+- **Totems.** A totem-placing skill without a number of its own shows the live
+  DPS of the strongest friendly totem.
 - **DPS list panel (optional).** A small translucent panel listing every
   evaluated skill, minions' skills included, for numbers that do not fit on
   the bar. Drag it anywhere while the plugin's settings tab is open. Hover it
@@ -43,7 +43,7 @@ are in game; the same tab changes what is shown.
 |---|---|
 | Numbers on the skill-bar icons | Shows each skill's number on its icon. |
 | DPS list panel | Shows the list panel with every evaluated skill. |
-| Include minions and totems | Adds friendly minions' skills to the list and lets totem skills show their totems' damage. |
+| Include minions and totems | Adds friendly minions' skills to the list. A totem skill without a number of its own shows the strongest friendly totem's. |
 | Update every | How often the numbers are read from the game (50-1000 ms, default 250 ms). |
 
 **Icon numbers**
