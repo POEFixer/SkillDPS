@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iterator>
 #include <system_error>
+#include <utility>
 
 namespace SkillDPSConfig {
 
@@ -42,9 +43,9 @@ void ReadColor(const nlohmann::json& j, const char* key, ImVec4& dst) {
 
 } // namespace
 
-void Settings::FromJson(const std::string& text) {
+bool Settings::FromJson(const std::string& text) {
     const nlohmann::json j = nlohmann::json::parse(text, nullptr, false);
-    if (j.is_discarded() || !j.is_object()) return;
+    if (j.is_discarded() || !j.is_object()) return false;
     ReadBool(j, "show_on_icons", showOnIcons);
     ReadBool(j, "show_list", showList);
     ReadBool(j, "show_minions", showMinions);
@@ -60,14 +61,13 @@ void Settings::FromJson(const std::string& text) {
     ReadFloat(j, "list_opacity", listOpacity, 0.f, 1.f);
     if (const auto it = j.find("scan_interval_ms"); it != j.end() && it->is_number_integer())
         scanIntervalMs = std::clamp(it->get<int>(), kScanIntervalMinMs, kScanIntervalMaxMs);
-    // The original master switch is now the host's Enabled box. A saved
-    // "enabled": false (show nothing) is honoured once by switching both
-    // displays off; the key is not written again. "debug_mode" is gone:
-    // diagnostics live in a collapsed card.
+    // The original plugin's master switch: "enabled": false (show nothing) turns
+    // both displays off. ToJson does not write the key, so it is gone after a save.
     if (const auto it = j.find("enabled"); it != j.end() && it->is_boolean() && !it->get<bool>()) {
         showOnIcons = false;
         showList = false;
     }
+    return true;
 }
 
 std::string Settings::ToJson() const {
@@ -89,27 +89,48 @@ std::string Settings::ToJson() const {
     return j.dump(2, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
-void Settings::Load(const std::filesystem::path& pluginDir) {
+// True when something is at `path`, also when it cannot be opened right now.
+static bool PathPresent(const std::filesystem::path& path) {
+    if (::GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return true;
+    const DWORD error = ::GetLastError();
+    return error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND;
+}
+
+LoadResult Settings::Load(const std::filesystem::path& pluginDir) {
     try {
         const auto path = FilePath(pluginDir);
-        std::error_code ec;
-        if (!std::filesystem::exists(path, ec)) return;
+        if (!PathPresent(path)) return LoadResult::Missing;
         std::ifstream in(path, std::ios::binary);
-        if (!in.is_open()) return;
-        FromJson(std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()));
+        if (!in.is_open()) return LoadResult::Unreadable;
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (in.bad()) return LoadResult::Unreadable;
+        return FromJson(text) ? LoadResult::Loaded : LoadResult::Corrupt;
     } catch (...) {
+        return LoadResult::Unreadable;
     }
 }
 
-bool Settings::Save(const std::filesystem::path& pluginDir) const {
+bool Settings::Save(const std::filesystem::path& pluginDir, std::string& onDisk) const {
     try {
         if (pluginDir.empty()) return false;
+        const auto path = FilePath(pluginDir);
+        std::string text = ToJson();
+        if (text == onDisk && PathPresent(path)) return true;
         std::error_code ec;
-        std::filesystem::create_directories(pluginDir / "config", ec);
-        return FileIO::AtomicWrite(FilePath(pluginDir), ToJson());
+        std::filesystem::create_directories(path.parent_path(), ec);
+        if (!FileIO::AtomicWrite(path, text)) return false;
+        onDisk = std::move(text);
+        return true;
     } catch (...) {
         return false;
     }
+}
+
+void KeepReplacedCopy(const std::filesystem::path& pluginDir, LoadResult found) {
+    const auto path = Settings::FilePath(pluginDir);
+    auto copy = path;
+    copy += found == LoadResult::Corrupt ? L".corrupt" : L".unreadable";
+    ::CopyFileW(path.c_str(), copy.c_str(), FALSE);
 }
 
 } // namespace SkillDPSConfig

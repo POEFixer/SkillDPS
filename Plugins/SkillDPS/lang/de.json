@@ -1,5 +1,8 @@
 {
   "host_too_old": "Diese POEFixer-Version ist zu alt für Skill DPS. Aktualisiere POEFixer.",
+  "notice_settings_unreadable": "config/settings.json ist vorhanden, konnte aber nicht gelesen werden (möglicherweise verwendet ein anderes Programm die Datei). Es gelten die Standardwerte und die Datei bleibt unangetastet; sie wird in Kürze erneut gelesen. Wenn du hier eine Einstellung änderst, wird sie ersetzt (eine Kopie bleibt als settings.json.unreadable erhalten).",
+  "notice_settings_damaged": "config/settings.json ist beschädigt und konnte nicht gelesen werden. Es gelten die Standardwerte und die Datei bleibt unangetastet. Wenn du hier eine Einstellung änderst, wird sie ersetzt (eine Kopie bleibt als settings.json.corrupt erhalten).",
+  "notice_settings_not_written": "config/settings.json konnte nicht geschrieben werden (ist der Ordner schreibgeschützt?). Neuer Versuch.",
   "show_title": "Was angezeigt wird",
   "show_help": "Die Zahlen stammen aus der eigenen Auswertung der Fertigkeiten durch das Spiel, es sind dieselben wie im Fertigkeitenfenster. Das Spiel wertet nur die im Charakterfenster ausgewählte Fertigkeit und Fertigkeiten im aktiven Einsatz (Totems, Kreaturen) aus. Eine Fertigkeit ohne Zahl wurde daher noch nicht ausgewertet: Wähle sie im Charakterfenster aus oder setze sie einmal ein.",
   "show_icons": "Zahlen auf den Symbolen der Fertigkeitsleiste",
@@ -7,7 +10,7 @@
   "show_list": "DPS-Listenpanel",
   "show_list_tip": "Ein kleines Panel mit allen ausgewerteten Fertigkeiten und ihren Zahlen, auch denen von Kreaturen. Ziehe es, solange dieser Tab geöffnet ist.\nFahre mit der Maus darüber, um sein Zahnradmenü (obere rechte Ecke) zu öffnen: Fenster fixieren, aus dem Spiel heraus auf einen beliebigen Bildschirm verschieben, Position zurücksetzen oder schließen.",
   "show_minions": "Kreaturen und Totems einbeziehen",
-  "show_minions_tip": "Fügt der Liste die Fertigkeiten verbündeter Kreaturen hinzu und lässt eine Totem-Fertigkeit den Schaden der von ihr platzierten Totems anzeigen.",
+  "show_minions_tip": "Fügt der Liste die Fertigkeiten verbündeter Kreaturen hinzu. Eine Totem-Fertigkeit ohne eigene Zahl zeigt die des stärksten verbündeten Totems.",
   "show_interval": "Aktualisierung alle",
   "show_interval_ms": "{ms} ms",
   "show_interval_tip": "Wie oft die Zahlen aus dem Spiel gelesen werden. Ein kleinerer Wert ist aktueller, ein größerer belastet weniger. 250 ms passen für die meisten Spieler.",

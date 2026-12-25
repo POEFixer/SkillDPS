@@ -1,5 +1,8 @@
 {
   "host_too_old": "Esta versión de POEFixer es demasiado antigua para Skill DPS. Actualiza POEFixer.",
+  "notice_settings_unreadable": "config/settings.json existe pero no se pudo leer (puede que otro programa lo esté usando). Se usan los valores predeterminados y el archivo no se toca; se volverá a leer en un momento. Si cambias un ajuste aquí, lo sustituirás (se conserva una copia como settings.json.unreadable).",
+  "notice_settings_damaged": "config/settings.json está dañado y no se pudo leer. Se usan los valores predeterminados y el archivo no se toca. Si cambias un ajuste aquí, lo sustituirás (se conserva una copia como settings.json.corrupt).",
+  "notice_settings_not_written": "No se pudo escribir config/settings.json (¿la carpeta es de solo lectura?). Reintentando.",
   "show_title": "Qué mostrar",
   "show_help": "Los números son la evaluación propia del juego para las habilidades, los mismos que muestra el panel de habilidades. El juego solo evalúa la habilidad seleccionada en el panel del personaje y las habilidades en uso activo (tótems, esbirros), así que una habilidad sin número aún no ha sido evaluada: selecciónala en el panel del personaje o úsala una vez.",
   "show_icons": "Números en los iconos de la barra de habilidades",
@@ -7,7 +10,7 @@
   "show_list": "Panel de lista de DPS",
   "show_list_tip": "Un panel pequeño con todas las habilidades evaluadas y su número, incluidas las habilidades de los esbirros. Arrástralo mientras esta pestaña esté abierta.\nPasa el cursor sobre él para abrir su menú de engranaje (esquina superior derecha): bloquéalo, sácalo del juego a cualquier pantalla, restablece su posición o ciérralo.",
   "show_minions": "Incluir esbirros y tótems",
-  "show_minions_tip": "Añade a la lista las habilidades de los esbirros aliados y permite que una habilidad de tótem muestre el daño de los tótems que colocó.",
+  "show_minions_tip": "Añade a la lista las habilidades de los esbirros aliados. Una habilidad de tótem sin número propio muestra el del tótem aliado más fuerte.",
   "show_interval": "Actualizar cada",
   "show_interval_ms": "{ms} ms",
   "show_interval_tip": "Con qué frecuencia se leen los números del juego. Un valor menor es más actual; uno mayor consume menos tiempo. 250 ms sirve para la mayoría de los jugadores.",

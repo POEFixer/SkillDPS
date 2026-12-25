@@ -11,12 +11,18 @@ constexpr int   kMaxDepth = 40;
 constexpr int   kMaxAscend = 8;
 constexpr float kBottomFraction = 0.78f;   // the bar sits in the bottom 22 % of the screen
 constexpr int   kMissesBeforeDiscovery = 3;
+constexpr auto  kLinkCheckEvery = std::chrono::seconds(1);   // while the bar is hidden
+constexpr int   kBrokenChecksForLost = 2;                    // in a row: one can be a read that failed
 
 } // namespace
 
 void SkillBarTracker::Reset() {
     m_walk = {};   // a search of the previous area's UI is dropped
     m_container = 0;
+    m_root = 0;
+    m_chain.clear();
+    m_nextLinkCheck = {};
+    m_brokenChecks = 0;
     m_slots.clear();
     m_hidden = false;
     m_nextFullScan = {};
@@ -31,7 +37,8 @@ void SkillBarTracker::BeginWalk(const PluginSDK::Context* ctx, WalkState& st, fl
     st.minY = minY;
     st.scale = scale;
     st.stack.reserve(256);
-    if (const uintptr_t root = ctx->Ui.GetGameUiRoot()) st.stack.push_back({root, 0});
+    st.root = ctx->Ui.GetGameUiRoot();
+    if (st.root) st.stack.push_back({st.root, 0});
 }
 
 bool SkillBarTracker::StepWalk(const PluginSDK::Context* ctx, WalkState& st, double budgetMs) {
@@ -115,22 +122,48 @@ std::vector<BarSlot> SkillBarTracker::ReadSlots(const PluginSDK::Context* ctx, u
     return out;
 }
 
+BarState SkillBarTracker::LookAtContainer(const PluginSDK::Context* ctx, Clock::time_point now) {
+    const uintptr_t root = ctx->Ui.GetGameUiRoot();
+    const bool rootChanged = root && root != m_root;
+    const bool visible = !rootChanged && std::all_of(m_chain.begin(), m_chain.end(),
+                                                     [&](uintptr_t e) { return ctx->Ui.IsVisible(e); });
+    if (visible) m_brokenChecks = 0;
+    // A hidden bar and one the game has freed read the same: now and then see whether every
+    // element is still a child of the one above it.
+    if (!rootChanged && !visible && now >= m_nextLinkCheck) {
+        m_nextLinkCheck = now + kLinkCheckEvery;
+        bool intact = true;
+        for (size_t i = 0; intact && i + 1 < m_chain.size(); ++i) {
+            const auto children = ctx->Ui.GetChildren(m_chain[i + 1]);
+            intact = std::find(children.begin(), children.end(), m_chain[i]) != children.end();
+        }
+        m_brokenChecks = intact ? 0 : m_brokenChecks + 1;
+    }
+    return JudgeBar(rootChanged, visible, m_brokenChecks < kBrokenChecksForLost);
+}
+
 void SkillBarTracker::Update(const PluginSDK::Context* ctx, Clock::time_point now) {
     if (!ctx) return;
     const auto screen = ctx->Game.GetScreenSize();
     const float scale = UiScaleFor(screen.Height);
 
     if (m_container) {
-        if (!ctx->Ui.IsVisible(m_container)) {
-            // Bar hidden (full-screen panel, cut-scene): keep the container, draw nothing.
-            m_slots.clear();
-            m_hidden = true;
-            return;
+        switch (LookAtContainer(ctx, now)) {
+            case BarState::Hidden:
+                // Full-screen panel, cut-scene: keep the container, draw nothing.
+                m_slots.clear();
+                m_hidden = true;
+                return;
+            case BarState::Show:
+                m_hidden = false;
+                m_slots = ReadSlots(ctx, m_container, scale);
+                if (!m_slots.empty()) return;
+                m_container = 0;   // no longer a bar: find it again
+                break;
+            case BarState::Lost:
+                Reset();
+                break;
         }
-        m_hidden = false;
-        m_slots = ReadSlots(ctx, m_container, scale);
-        if (!m_slots.empty()) return;
-        m_container = 0;   // no longer a bar: find it again
     }
 
     m_slots.clear();
@@ -151,6 +184,10 @@ void SkillBarTracker::Advance(const PluginSDK::Context* ctx, Clock::time_point n
 void SkillBarTracker::FinishSearch(const PluginSDK::Context* ctx, Clock::time_point now) {
     const float scale = m_walk.scale;
     m_container = ContainerFromWalk(ctx, m_walk.walk, scale);
+    m_root = m_walk.root;
+    m_chain = ChainToRoot(m_walk.walk.parentOf, m_container);
+    m_nextLinkCheck = {};
+    m_brokenChecks = 0;
     m_lastScanMs = m_walk.spentMs;   // walk time summed over its frames
     ++m_fullScans;
     m_walk = {};

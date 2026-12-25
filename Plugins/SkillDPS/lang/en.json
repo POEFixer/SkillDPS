@@ -1,5 +1,8 @@
 {
   "host_too_old": "This POEFixer version is too old for Skill DPS. Update POEFixer.",
+  "notice_settings_unreadable": "config/settings.json exists but could not be read (another program may be using it). The defaults are in use and the file is left alone; it is read again in a moment. Changing a setting here replaces it (a copy is kept as settings.json.unreadable).",
+  "notice_settings_damaged": "config/settings.json is damaged and could not be read. The defaults are in use and the file is left alone. Changing a setting here replaces it (a copy is kept as settings.json.corrupt).",
+  "notice_settings_not_written": "Could not write config/settings.json (is the folder read-only?). Retrying.",
   "show_title": "What to show",
   "show_help": "The numbers are the game's own skill evaluation, the same ones the skills panel shows. The game only evaluates the skill selected in the character panel and skills in active use (totems, minions), so a skill without a number has not been evaluated yet: select it in the character panel or use it once.",
   "show_icons": "Numbers on the skill-bar icons",
@@ -7,7 +10,7 @@
   "show_list": "DPS list panel",
   "show_list_tip": "A small panel listing every evaluated skill with its number, including minions' skills. Drag it while this tab is open.\nHover it for its gear menu (top-right corner): lock it, take it out of the game onto any screen, reset its position or close it.",
   "show_minions": "Include minions and totems",
-  "show_minions_tip": "Adds friendly minions' skills to the list and lets a totem skill show the damage of the totems it placed.",
+  "show_minions_tip": "Adds friendly minions' skills to the list. A totem skill without a number of its own shows the strongest friendly totem's.",
   "show_interval": "Update every",
   "show_interval_ms": "{ms} ms",
   "show_interval_tip": "How often the numbers are read from the game. Lower is more current, higher costs less time. 250 ms suits most players.",

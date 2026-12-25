@@ -61,6 +61,9 @@ inline constexpr PluginSDK::I18n::Entry kPluginLangEn[] = {
     { "list_size_tip", "Text size of the panel, relative to POEFixer's font size." },
     { "list_value_average", "{value} avg" },
     { "list_value_dps", "{value} DPS" },
+    { "notice_settings_damaged", "config/settings.json is damaged and could not be read. The defaults are in use and the file is left alone. Changing a setting here replaces it (a copy is kept as settings.json.corrupt)." },
+    { "notice_settings_not_written", "Could not write config/settings.json (is the folder read-only?). Retrying." },
+    { "notice_settings_unreadable", "config/settings.json exists but could not be read (another program may be using it). The defaults are in use and the file is left alone; it is read again in a moment. Changing a setting here replaces it (a copy is kept as settings.json.unreadable)." },
     { "owner_minion", "Minion" },
     { "owner_player", "Player" },
     { "percent", "{percent}%" },
@@ -73,7 +76,7 @@ inline constexpr PluginSDK::I18n::Entry kPluginLangEn[] = {
     { "show_list", "DPS list panel" },
     { "show_list_tip", "A small panel listing every evaluated skill with its number, including minions' skills. Drag it while this tab is open.\nHover it for its gear menu (top-right corner): lock it, take it out of the game onto any screen, reset its position or close it." },
     { "show_minions", "Include minions and totems" },
-    { "show_minions_tip", "Adds friendly minions' skills to the list and lets a totem skill show the damage of the totems it placed." },
+    { "show_minions_tip", "Adds friendly minions' skills to the list. A totem skill without a number of its own shows the strongest friendly totem's." },
     { "show_title", "What to show" },
     { "size", "Size" },
 };

@@ -36,7 +36,7 @@
 POEFIXER_PLUGIN_INFO(
     "SkillDPS",
     "Skill DPS",
-    "1.0.9",
+    "1.1.0",
     "Omer Faruk ARPA, POEFixer",
     "Shows the game's own DPS for each skill on your skill-bar icons, plus an optional movable list of every evaluated skill including minions.")
 
@@ -45,7 +45,14 @@ namespace {
 namespace I18n = PluginSDK::I18n;
 using Clock = std::chrono::steady_clock;
 using SkillDPSConfig::LabelPlace;
+using SkillDPSConfig::LoadResult;
 using SkillDPSText::SliderFormat;
+
+constexpr auto kSaveDelay = std::chrono::seconds(1);     // after the first of a run of edits
+constexpr auto kSaveRetry = std::chrono::seconds(10);    // after a write that failed
+// A settings file that was locked at load is read again this often, this many times.
+constexpr auto kLoadRetryEvery = std::chrono::seconds(2);
+constexpr int  kLoadRetries = 15;
 
 } // namespace
 
@@ -63,10 +70,13 @@ public:
             return;
         }
         BindImGui();
-        m_settings = {};
-        m_settings.Load(DirectoryPath());
-        m_loaded = true;
         m_dirty = false;
+        m_loadRetriesLeft = kLoadRetries;
+        m_loadRetryAt = Clock::now() + kLoadRetryEvery;
+        SkillDPSConfig::Settings loaded;
+        const LoadResult found = loaded.Load(DirectoryPath());
+        AdoptLoaded(found, loaded);
+        m_loaded = true;
         ClearModel();
         m_tracker.Reset();
         m_areaCounter = ~uint64_t{0};
@@ -80,8 +90,25 @@ public:
         m_diag = {};
     }
 
+    // Called by the host every 60 s, on disable and at exit, and from DrawUI after an edit.
     void SaveSettings() override {
-        if (m_loaded && m_settings.Save(DirectoryPath())) m_dirty = false;
+        if (!m_loaded || (m_loadBlocked && !m_dirty)) return;
+        if (m_loadBlocked) SkillDPSConfig::KeepReplacedCopy(DirectoryPath(), m_found);
+        if (m_settings.Save(DirectoryPath(), m_onDisk)) {
+            if (m_loadBlocked)
+                ctx()->Log.Warn("[SkillDPS] Replaced config/settings.json, which could not be read, after a settings change");
+            m_loadBlocked = false;
+            m_dirty = false;
+            m_notice = nullptr;
+            m_saveFailureLogged = false;
+            return;
+        }
+        // Stays pending; the next try is not on the next frame.
+        m_dirty = true;
+        m_saveDue = Clock::now() + kSaveRetry;
+        m_notice = I18n::Key("notice_settings_not_written");
+        if (!m_saveFailureLogged) ctx()->Log.Warn("[SkillDPS] config/settings.json could not be written; trying again");
+        m_saveFailureLogged = true;
     }
 
     void DrawUI() override {
@@ -89,7 +116,8 @@ public:
         if (!m_loaded) return;
         BindImGui();
         const auto now = Clock::now();
-        if (m_dirty && now - m_dirtySince > std::chrono::seconds(1)) SaveSettings();
+        if (m_dirty && now >= m_saveDue) SaveSettings();
+        RetryBlockedLoad(now);
 
         // Settings drawn in this loop iteration or the previous one (the menu is
         // built before the overlay). Counted by the plugin, not by ImGui frames:
@@ -104,6 +132,15 @@ public:
             return;
         }
         if (!ctx()->Game.IsForeground() && !ctx()->Game.IsMenuVisible()) return;
+
+        // Nothing shows the numbers: read nothing, and keep nothing old for the moment
+        // a display is turned on again (that refreshes at once).
+        const SkillDPSGame::ShownParts shown = Shown();
+        if (!shown.NeedsBar() && m_tracker.Searching()) m_tracker.Reset();
+        if (!shown.Any()) {
+            if (m_hasModel) ClearModel();
+            return;
+        }
 
         // A skill-bar search runs a little every frame instead of all at once;
         // when it ends, refresh at once so the labels appear without waiting.
@@ -133,6 +170,14 @@ public:
         m_settingsTick = m_uiTick;
         ImGui::PushID("SkillDPS");
         ImGui::Spacing();
+        if (m_notice) {
+            ImGui::PushStyleColor(ImGuiCol_Text, PluginUi::Colors().Warning);
+            ImGui::PushTextWrapPos(0.f);
+            ImGui::TextUnformatted(I18n::Tr(m_notice));
+            ImGui::PopTextWrapPos();
+            ImGui::PopStyleColor();
+            ImGui::Spacing();
+        }
         DrawSectionShow();
         ImGui::Spacing();
         DrawSectionIcons();
@@ -150,7 +195,16 @@ private:
     SkillDPSConfig::Settings m_settings;
     bool m_loaded = false;
     bool m_dirty = false;
-    Clock::time_point m_dirtySince{};
+    Clock::time_point m_saveDue{};       // when a pending edit is written
+    std::string m_onDisk;                // the text settings.json holds; empty: not known
+    bool m_saveFailureLogged = false;
+    const char* m_notice = nullptr;      // about the settings file: a key of lang/en.json, or none
+    LoadResult m_found = LoadResult::Missing;
+    // The settings file exists but could not be read or is damaged: nothing is written over it
+    // until the player changes a setting; an unreadable one is read again a few times meanwhile.
+    bool m_loadBlocked = false;
+    int m_loadRetriesLeft = 0;
+    Clock::time_point m_loadRetryAt{};
 
     // Refresh results (render thread only).
     SkillDPSGame::SkillBarTracker m_tracker;
@@ -160,6 +214,7 @@ private:
     std::vector<SkillDPSUi::ListRow> m_list;
     bool m_hasModel = false;
     bool m_rowsHaveRaw = false;
+    bool m_barNeedsTotems = false;   // a totem skill on the bar has no number of its own
     float m_uiScale = 1.f;
     uint64_t m_areaCounter = ~uint64_t{0};
     Clock::time_point m_nextRefresh{};
@@ -178,8 +233,45 @@ private:
     }
 
     void MarkDirty() {
-        if (!m_dirty) m_dirtySince = Clock::now();
+        if (!m_dirty) m_saveDue = Clock::now() + kSaveDelay;
         m_dirty = true;
+        if (m_loadBlocked) m_loadRetriesLeft = 0;   // the player's edit wins over a later read
+    }
+
+    void AdoptLoaded(LoadResult found, const SkillDPSConfig::Settings& loaded) {
+        m_settings = loaded;
+        m_found = found;
+        m_onDisk = found == LoadResult::Loaded ? m_settings.ToJson() : std::string();
+        m_saveFailureLogged = false;
+        m_loadBlocked = found == LoadResult::Unreadable || found == LoadResult::Corrupt;
+        m_notice = nullptr;
+        if (found == LoadResult::Unreadable) {
+            m_notice = I18n::Key("notice_settings_unreadable");
+            ctx()->Log.Warn("[SkillDPS] config/settings.json exists but could not be read; it is not overwritten and "
+                            "is read again shortly");
+        } else if (found == LoadResult::Corrupt) {
+            m_loadRetriesLeft = 0;
+            m_notice = I18n::Key("notice_settings_damaged");
+            ctx()->Log.Warn("[SkillDPS] config/settings.json is damaged; the defaults are in use and it is replaced "
+                            "only if a setting is changed");
+        }
+    }
+
+    void RetryBlockedLoad(Clock::time_point now) {
+        if (!m_loadBlocked || m_loadRetriesLeft <= 0 || m_dirty || now < m_loadRetryAt) return;
+        m_loadRetryAt = now + kLoadRetryEvery;
+        --m_loadRetriesLeft;
+        SkillDPSConfig::Settings loaded;
+        const LoadResult found = loaded.Load(DirectoryPath());
+        if (found == LoadResult::Unreadable) {
+            if (m_loadRetriesLeft == 0)
+                ctx()->Log.Warn("[SkillDPS] config/settings.json is still unreadable; it is replaced only if a setting "
+                                "is changed");
+            return;
+        }
+        AdoptLoaded(found, loaded);
+        m_nextRefresh = {};
+        if (found == LoadResult::Loaded) ctx()->Log.Info("[SkillDPS] config/settings.json read on a later attempt");
     }
 
     void ClearModel() {
@@ -191,7 +283,9 @@ private:
         m_nextRefresh = {};
     }
 
-    // --- Refresh (every scan interval) -----------------------------------------
+    SkillDPSGame::ShownParts Shown() const { return {m_settings.showOnIcons, m_settings.showList, m_diagOpen}; }
+
+    // Every scan interval, and at once when m_nextRefresh is cleared.
     void Refresh(Clock::time_point now) {
         const uint64_t area = ctx()->Game.GetAreaChangeCounter();
         if (area != m_areaCounter) {
@@ -199,14 +293,15 @@ private:
             m_tracker.Reset();   // the bar is found again in the new area
         }
         m_uiScale = SkillDPSGame::UiScaleFor(ctx()->Game.GetScreenSize().Height);
-        m_rowsAll = SkillDPSGame::CollectSkillRows(ctx(), m_settings.showMinions, m_diagOpen);
+        const SkillDPSGame::ShownParts shown = Shown();
+        m_rowsAll = SkillDPSGame::CollectSkillRows(
+            ctx(), SkillDPSGame::MinionsToRead(m_settings.showMinions, shown, m_barNeedsTotems), m_diagOpen);
         m_rowsHaveRaw = m_diagOpen;
         m_hasModel = true;
 
         m_icons.clear();
         m_slotSkills.clear();
-        const bool needBar = m_settings.showOnIcons || m_diagOpen;
-        if (needBar) {
+        if (shown.NeedsBar()) {
             m_tracker.Update(ctx(), now);
             std::unordered_set<uint64_t> player;
             for (const auto& r : m_rowsAll)
@@ -219,6 +314,7 @@ private:
 
     void BuildIconLabels() {
         const auto& slots = m_tracker.Slots();
+        bool needsTotems = false;
         for (size_t i = 0; i < slots.size() && i < m_slotSkills.size(); ++i) {
             const uintptr_t details = m_slotSkills[i];
             if (!details) continue;
@@ -233,11 +329,11 @@ private:
             if (best->s.HasValue()) {
                 value = best->s.Value();
                 average = best->s.UsesAverage();
-            } else if (best->name.find("Totem") != std::string::npos) {
-                // A totem skill has no number of its own: show what its totems deal.
+            } else if (SkillDPSGame::IsTotemName(best->name)) {
+                // A totem skill has no number of its own: the strongest friendly totem's.
+                needsTotems = true;
                 for (const auto& r : m_rowsAll)
-                    if (!r.isPlayer && r.owner.find("Totem") != std::string::npos)
-                        value = std::max(value, r.s.Value());
+                    if (!r.isPlayer && SkillDPSGame::IsTotemName(r.owner)) value = std::max(value, r.s.Value());
             }
             if (value <= 0.f) continue;
             SkillDPSUi::IconLabel label;
@@ -248,6 +344,11 @@ private:
             std::snprintf(label.text, sizeof(label.text), average ? "~%s" : "%s", num);
             m_icons.push_back(label);
         }
+        // The totems are read from the next refresh on: at once, not an interval later.
+        // Without slots (the bar is hidden) the last answer stays.
+        if (slots.empty() || needsTotems == m_barNeedsTotems) return;
+        m_barNeedsTotems = needsTotems;
+        if (needsTotems && m_settings.showMinions) m_nextRefresh = {};
     }
 
     void BuildList() {
@@ -269,7 +370,6 @@ private:
         });
     }
 
-    // --- Settings tab -------------------------------------------------------------
     // A setting that changes what is read takes effect at once, not at the next tick.
     void MarkDirtyAndRefresh() {
         MarkDirty();

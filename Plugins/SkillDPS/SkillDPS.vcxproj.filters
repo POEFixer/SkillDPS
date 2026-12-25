@@ -71,6 +71,9 @@
     <ClInclude Include="src\ui\Overlays.h">
       <Filter>src\ui</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\TextAppend.h">
+      <Filter>src\ui</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\UiText.h">
       <Filter>src\ui</Filter>
     </ClInclude>

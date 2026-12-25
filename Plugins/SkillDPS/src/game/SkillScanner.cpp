@@ -6,16 +6,6 @@ namespace SkillDPSGame {
 
 namespace {
 
-std::string ShortAsciiName(const std::wstring& w) {
-    const size_t slash = w.find_last_of(L"/\\");
-    const std::wstring tail = slash == std::wstring::npos ? w : w.substr(slash + 1);
-    std::string s;
-    s.reserve(tail.size());
-    for (wchar_t c : tail)
-        if (c >= 32 && c < 127) s += static_cast<char>(c);
-    return s.empty() ? std::string(kOwnerMinion) : s;
-}
-
 void CollectForActor(const PluginSDK::Context* ctx, uintptr_t actorAddr, bool isPlayer,
                      const std::string& owner, bool withRaw, std::vector<SkillRow>& out) {
     if (!actorAddr) return;
@@ -38,16 +28,30 @@ void CollectForActor(const PluginSDK::Context* ctx, uintptr_t actorAddr, bool is
 
 } // namespace
 
-std::vector<SkillRow> CollectSkillRows(const PluginSDK::Context* ctx, bool includeMinions, bool withRaw) {
+bool IsTotemName(const std::string& name) { return name.find("Totem") != std::string::npos; }
+
+std::string MetadataName(const std::wstring& path) {
+    const size_t slash = path.find_last_of(L"/\\");
+    const std::wstring tail = slash == std::wstring::npos ? path : path.substr(slash + 1);
+    std::string s;
+    s.reserve(tail.size());
+    for (wchar_t c : tail)
+        if (c >= 32 && c < 127) s += static_cast<char>(c);
+    return s.empty() ? std::string(kOwnerMinion) : s;
+}
+
+std::vector<SkillRow> CollectSkillRows(const PluginSDK::Context* ctx, MinionScope scope, bool withRaw) {
     std::vector<SkillRow> out;
     if (!ctx) return out;
-    if (includeMinions) {
+    if (scope != MinionScope::None) {
         const auto snap = ctx->Game.GetSnapshot(PluginSDK::EntityType::Monster);
         if (snap.Player.Components.HasActor())
             CollectForActor(ctx, snap.Player.Components.Actor, true, kOwnerPlayer, withRaw, out);
         for (const auto& e : snap.Entities) {
             if (e.EntityState != PluginSDK::EntityState::MonsterFriendly || !e.Components.HasActor()) continue;
-            CollectForActor(ctx, e.Components.Actor, false, ShortAsciiName(e.Path), withRaw, out);
+            const std::string name = MetadataName(e.Path);
+            if (scope == MinionScope::TotemsOnly && !IsTotemName(name)) continue;
+            CollectForActor(ctx, e.Components.Actor, false, name, withRaw, out);
         }
     } else {
         const auto player = ctx->Entities.GetPlayer();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Much less work for summoners with the default settings, and none while both displays are off.
+- The numbers follow the skill bar when a panel hides it or the game switches between mouse and controller.
+- The tip of the minion option says whose number a totem skill shows.
+- A settings file that cannot be read is no longer overwritten.
+
 ## 1.0.9
 
 - Path of Exile 2 patch 1.0.1: the average damage numbers are read from the new game version again. The patch renumbered some of the game's stats, so a skill the game shows with average damage instead of DPS could show another number.

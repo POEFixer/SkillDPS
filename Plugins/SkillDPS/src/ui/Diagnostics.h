@@ -33,7 +33,7 @@ struct DiagnosticsState {
     bool uiCaptured = false;
     int  uiVisited = 0;
     std::vector<UiNodeRow> uiTree;
-    int  dumpResult = 0;          // 1 written, -1 failed
+    int  dumpResult = 0;          // 0 none yet, 1 written, -1 failed
     std::string dumpPath;
 };
 

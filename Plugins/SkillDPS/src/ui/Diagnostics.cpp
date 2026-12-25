@@ -2,13 +2,12 @@
 
 #include "../../../../POEFixer/core/FileIO.h"
 #include "../../../../POEFixer/plugin_sdk/PluginUi.h"
+#include "TextAppend.h"
 #include "UiText.h"
 
 #include <imgui.h>
 
 #include <algorithm>
-#include <cstdarg>
-#include <cstdio>
 #include <cstring>
 #include <unordered_map>
 
@@ -24,16 +23,6 @@ const char* NameOf(const DiagnosticsInput& in, uintptr_t details) {
     for (const auto& r : *in.rows)
         if (r.isPlayer && r.detailsAddr == details) return r.name.c_str();
     return nullptr;
-}
-
-void AppendLine(std::string& t, const char* fmt, ...) {
-    char buf[1024];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(buf, sizeof(buf), fmt, args);
-    va_end(args);
-    t += buf;
-    t += '\n';
 }
 
 float TableHeight(size_t rows) {
@@ -231,7 +220,7 @@ bool WriteDebugDump(const PluginSDK::Context* ctx, const DiagnosticsInput& in,
         AppendLine(t, "=== Skill DPS debug dump ===");
         AppendLine(t, "screen: %.0fx%.0f", screen.Width, screen.Height);
 
-        const auto rows = SkillDPSGame::CollectSkillRows(ctx, true, true);
+        const auto rows = SkillDPSGame::CollectSkillRows(ctx, SkillDPSGame::MinionScope::All, true);
         AppendLine(t, "");
         AppendLine(t, "=== skills (owner | name | slot | bar | dps | aps | avg | sets) ===");
         AppendLine(t, "count: %d", static_cast<int>(rows.size()));

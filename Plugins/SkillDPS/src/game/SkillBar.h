@@ -1,18 +1,16 @@
 // Finds the skill bar's icon boxes on screen and which skill each one shows.
 //
-// Finding the bar walks the game's UI tree (thousands of nodes), so it runs
-// once and is then cached: later refreshes only re-read the bar container's
-// few children. A full walk happens again only on an area change, or when the
-// cached container no longer looks like a bar, with a growing pause between
-// failed attempts. The walk is spread over frames (kWalkBudgetMs per frame,
-// see Advance) so it never stalls one frame.
+// Finding the bar walks the game's UI tree (thousands of nodes), so its result is
+// cached: later refreshes only re-read the container's few children and the visible
+// flags above it. A full walk runs again only on an area change, when the game
+// replaced the container (JudgeBar) or when it no longer looks like a bar, with a
+// growing pause between failed attempts. It is spread over frames (Advance).
 //
-// Which skill an icon shows is read from the slot's own UI element (the host
-// has no API for it): a pointer at a fixed offset that equals one of the
-// player's skill addresses. The address is only trusted when it matches a skill
-// the host reports, so a stale offset shows nothing rather than wrong numbers,
-// and when no slot matches at all for a while the offset is searched again
-// (the slot that agrees with the most icons wins).
+// Which skill an icon shows is read from the slot's own UI element: a pointer at a
+// fixed offset, trusted only when it equals the address of a skill the host reports,
+// so a stale offset shows nothing rather than wrong numbers. The host also reports a
+// bar slot per skill (ActiveSkill::SkillSlotIndex, shown in Diagnostics), but that
+// index was never checked against the icon order on screen, so it is not used here.
 #pragma once
 
 #include "../../../../POEFixer/plugin_sdk/PluginSDK.h"
@@ -20,7 +18,6 @@
 
 #include <chrono>
 #include <cstdint>
-#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -36,14 +33,14 @@ class SkillBarTracker {
 public:
     using Clock = std::chrono::steady_clock;
 
-    // The slot element's handle to the skill it shows (read from the game's code: the same place on
-    // the 0.5 and the 1.0 client; the July 2026 default had gone stale). A slot layout that moves is
-    // found again by the vote over kSlotScanBytes (ResolveSlotSkills).
+    // Where a slot element keeps the address of the skill it shows (read from the game's code, the
+    // same on the 0.5 and the 1.0 client). When a patch moves it, ResolveSlotSkills finds it again:
+    // the offset within kSlotScanBytes at which the most slots hold a player's skill address.
     static constexpr uintptr_t kDefaultSlotOffset = 0x2D8;
     static constexpr size_t    kSlotScanBytes = 0x800;
     static constexpr double    kWalkBudgetMs = 1.5;           // UI-tree walk time per frame
 
-    void Reset();   // area change / plugin enable
+    void Reset();   // forgets the bar and a running search; keeps the slot offset
 
     // Refreshes the visible slot rectangles (cheap when the container is cached).
     // Without a container it starts the bar search and runs its first share.
@@ -81,6 +78,7 @@ private:
         struct Node { uintptr_t addr; int depth; };
         bool active = false;
         std::vector<Node> stack;
+        uintptr_t root = 0;
         Walk walk;
         int visited = 0;
         float minY = 0.f, scale = 1.f;
@@ -94,9 +92,14 @@ private:
     static uintptr_t ContainerFromWalk(const PluginSDK::Context* ctx, const Walk& walk, float scale);
     static std::vector<BarSlot> ReadSlots(const PluginSDK::Context* ctx, uintptr_t container, float scale);
     void FinishSearch(const PluginSDK::Context* ctx, Clock::time_point now);
+    BarState LookAtContainer(const PluginSDK::Context* ctx, Clock::time_point now);
 
     WalkState m_walk;
     uintptr_t m_container = 0;
+    uintptr_t m_root = 0;               // the UI root the container was found under
+    std::vector<uintptr_t> m_chain;     // the container and its ancestors up to that root
+    Clock::time_point m_nextLinkCheck{};
+    int m_brokenChecks = 0;             // link checks in a row that found the chain broken
     std::vector<BarSlot> m_slots;
     bool m_hidden = false;
     Clock::time_point m_nextFullScan{};

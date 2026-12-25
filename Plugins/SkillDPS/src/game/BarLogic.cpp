@@ -51,6 +51,17 @@ bool IsIconSized(float w, float h, float scale) {
     return w >= lo && w <= hi && h >= lo && h <= hi;
 }
 
+std::vector<uintptr_t> ChainToRoot(const std::unordered_map<uintptr_t, uintptr_t>& parentOf, uintptr_t from) {
+    constexpr size_t kMaxLinks = 64;   // deeper than any walk goes: a cycle cannot hang it
+    std::vector<uintptr_t> chain;
+    for (uintptr_t cur = from; cur && chain.size() < kMaxLinks;) {
+        chain.push_back(cur);
+        const auto it = parentOf.find(cur);
+        cur = it == parentOf.end() ? 0 : it->second;
+    }
+    return chain;
+}
+
 void FormatCompact(float v, char* buf, size_t n) {
     if (!buf || n == 0) return;
     if (!std::isfinite(v) || v < 0.f) v = 0.f;

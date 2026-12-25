@@ -1,5 +1,8 @@
 {
   "host_too_old": "Esta versão do POEFixer é antiga demais para o Skill DPS. Atualize o POEFixer.",
+  "notice_settings_unreadable": "config/settings.json existe, mas não pôde ser lido (outro programa pode estar usando o arquivo). Os padrões estão em uso e o arquivo foi deixado intacto; ele será lido de novo em instantes. Alterar uma configuração aqui o substitui (uma cópia é mantida como settings.json.unreadable).",
+  "notice_settings_damaged": "config/settings.json está danificado e não pôde ser lido. Os padrões estão em uso e o arquivo foi deixado intacto. Alterar uma configuração aqui o substitui (uma cópia é mantida como settings.json.corrupt).",
+  "notice_settings_not_written": "Não foi possível gravar config/settings.json (a pasta é somente leitura?). Tentando de novo.",
   "show_title": "O que mostrar",
   "show_help": "Os números são a avaliação das habilidades feita pelo próprio jogo, os mesmos que o painel de habilidades mostra. O jogo só avalia a habilidade selecionada no painel do personagem e as habilidades em uso ativo (totens, lacaios); por isso, uma habilidade sem número ainda não foi avaliada: selecione-a no painel do personagem ou use-a uma vez.",
   "show_icons": "Números nos ícones da barra de habilidades",
@@ -7,7 +10,7 @@
   "show_list": "Painel da lista de DPS",
   "show_list_tip": "Um painel pequeno que lista todas as habilidades avaliadas com seus números, inclusive as habilidades dos lacaios. Arraste-o enquanto esta aba estiver aberta.\nPasse o cursor sobre ele para abrir o menu da engrenagem (canto superior direito): travá-lo, tirá-lo do jogo para qualquer tela, redefinir a posição dele ou fechá-lo.",
   "show_minions": "Incluir lacaios e totens",
-  "show_minions_tip": "Adiciona à lista as habilidades dos lacaios aliados e permite que a habilidade de um totem mostre o dano dos totens que ela colocou.",
+  "show_minions_tip": "Adiciona à lista as habilidades dos lacaios aliados. Uma habilidade de totem sem número próprio mostra o do totem aliado mais forte.",
   "show_interval": "Atualizar a cada",
   "show_interval_ms": "{ms} ms",
   "show_interval_tip": "Com que frequência os números são lidos do jogo. Menor é mais atual; maior custa menos tempo. 250 ms atende à maioria dos jogadores.",

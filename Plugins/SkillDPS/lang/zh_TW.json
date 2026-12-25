@@ -1,5 +1,8 @@
 {
   "host_too_old": "此版本的 POEFixer 太舊，無法使用 Skill DPS。請更新 POEFixer。",
+  "notice_settings_unreadable": "config/settings.json 存在但無法讀取（可能有其他程式正在使用）。目前使用預設值，且不會動到該檔案；稍後會再次讀取。在此變更任何設定都會取代它（會保留一份副本，名為 settings.json.unreadable）。",
+  "notice_settings_damaged": "config/settings.json 已損毀，無法讀取。目前使用預設值，且不會動到該檔案。在此變更任何設定都會取代它（會保留一份副本，名為 settings.json.corrupt）。",
+  "notice_settings_not_written": "無法寫入 config/settings.json（資料夾是否為唯讀？）。正在重試。",
   "show_title": "顯示內容",
   "show_help": "這些數值是遊戲自身對技能的評估，與技能面板顯示的相同。遊戲只會評估在角色面板中選取的技能，以及正在使用中的技能（圖騰、召喚物），因此沒有數值的技能代表尚未被評估：請在角色面板中選取它，或使用一次。",
   "show_icons": "技能列圖示上的數值",
@@ -7,7 +10,7 @@
   "show_list": "DPS 清單面板",
   "show_list_tip": "一個小面板，列出所有已評估的技能及其數值，包含召喚物的技能。此分頁開啟時可拖曳它。\n將游標移到面板上可開啟其齒輪選單（右上角）：鎖定視窗、切換遊戲覆蓋層模式（移出遊戲，放到任意螢幕）、重設位置，或關閉視窗。",
   "show_minions": "包含召喚物與圖騰",
-  "show_minions_tip": "將友方召喚物的技能加入清單，並讓圖騰技能顯示其所放置圖騰的傷害。",
+  "show_minions_tip": "將友方召喚物的技能加入清單。沒有自身數值的圖騰技能會顯示最強友方圖騰的數值。",
   "show_interval": "更新間隔",
   "show_interval_ms": "{ms} 毫秒",
   "show_interval_tip": "從遊戲讀取數值的頻率。越低越即時，越高耗用的時間越少。250 毫秒適合大多數玩家。",

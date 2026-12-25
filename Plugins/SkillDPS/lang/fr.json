@@ -1,5 +1,8 @@
 {
   "host_too_old": "Cette version de POEFixer est trop ancienne pour Skill DPS. Mettez POEFixer à jour.",
+  "notice_settings_unreadable": "config/settings.json existe mais n'a pas pu être lu (un autre programme l'utilise peut-être). Les valeurs par défaut sont utilisées et le fichier est laissé intact ; il sera relu dans un instant. Modifier un paramètre ici le remplacera (une copie est conservée sous le nom settings.json.unreadable).",
+  "notice_settings_damaged": "config/settings.json est endommagé et n'a pas pu être lu. Les valeurs par défaut sont utilisées et le fichier est laissé intact. Modifier un paramètre ici le remplacera (une copie est conservée sous le nom settings.json.corrupt).",
+  "notice_settings_not_written": "Impossible d'écrire config/settings.json (le dossier est-il en lecture seule ?). Nouvelle tentative.",
   "show_title": "Ce qu'il faut afficher",
   "show_help": "Les chiffres viennent de l'évaluation des compétences par le jeu lui-même : ce sont les mêmes que ceux du panneau des compétences. Le jeu n'évalue que la compétence sélectionnée dans le panneau du personnage et les compétences en cours d'utilisation (totems, sbires) : une compétence sans chiffre n'a donc pas encore été évaluée. Sélectionnez-la dans le panneau du personnage ou utilisez-la une fois.",
   "show_icons": "Chiffres sur les icônes de la barre de compétences",
@@ -7,7 +10,7 @@
   "show_list": "Panneau de liste des DPS",
   "show_list_tip": "Un petit panneau qui liste chaque compétence évaluée avec son chiffre, y compris celles des sbires. Déplacez-le tant que cet onglet est ouvert.\nSurvolez-le pour afficher son menu à engrenage (coin supérieur droit) : le verrouiller, le sortir du jeu pour le placer sur n'importe quel écran, réinitialiser sa position ou le fermer.",
   "show_minions": "Inclure les sbires et les totems",
-  "show_minions_tip": "Ajoute à la liste les compétences des sbires alliés et permet à une compétence de totem d'afficher les dégâts des totems qu'elle a posés.",
+  "show_minions_tip": "Ajoute à la liste les compétences des sbires alliés. Une compétence de totem sans nombre propre affiche celui du totem allié le plus puissant.",
   "show_interval": "Actualiser toutes les",
   "show_interval_ms": "{ms} ms",
   "show_interval_tip": "Fréquence de lecture des chiffres dans le jeu. Plus c'est bas, plus les chiffres sont à jour ; plus c'est haut, moins cela coûte de temps. 250 ms convient à la plupart des joueurs.",
