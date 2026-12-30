@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Built with the plugin SDK headers of POEFixer 438. Nothing changes in what the plugin does.
+
 ## 1.1.0
 
 - Much less work for summoners with the default settings, and none while both displays are off.
